@@ -5,6 +5,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.view.View;
+import android.view.KeyEvent;
 
 public class MainActivity extends Activity {
   private WebView webView;
@@ -28,11 +29,11 @@ public class MainActivity extends Activity {
     setContentView(webView);
   }
 
-  @Override public void onBackPressed() {
-    if (webView != null && webView.canGoBack()) {
+  @Override public boolean onKeyUp(int keyCode, KeyEvent event) {
+    if (keyCode == KeyEvent.KEYCODE_BACK && webView != null && webView.canGoBack()) {
       webView.goBack();
-    } else {
-      super.onBackPressed();
+      return true;
     }
+    return super.onKeyUp(keyCode, event);
   }
 }
