@@ -419,4 +419,137 @@ draw();
 })();
 </script>
 
+
+<style>
+#openworld{position:fixed;inset:0;z-index:99999;background:#090d18;color:#f5f5ff;font:14px system-ui,sans-serif;display:flex;flex-direction:column;padding:8px;gap:6px}
+#owtop{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+#owview{width:100%;flex:1;min-height:220px;background:#111827;border:2px solid #7b8bbd;border-radius:10px;image-rendering:pixelated;touch-action:none}
+#owhud{display:flex;gap:10px;flex-wrap:wrap;font-weight:700}
+#owlog{height:48px;overflow:auto;background:#151d31;border-radius:7px;padding:6px;font-size:12px}
+#owkeys{display:grid;grid-template-columns:repeat(13,minmax(20px,1fr));gap:3px;max-height:112px;overflow:auto}
+#owkeys span{background:#202b48;border:1px solid #53648d;border-radius:4px;text-align:center;padding:3px;font-size:10px}
+#owkeys b{color:#ffe27a}
+#owexit{background:#394b79;color:white;border:1px solid #aab8e8;border-radius:6px;padding:5px 10px}
+#owhint{font-size:11px;opacity:.8}
+#owtouch{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#owpad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(2,38px);gap:3px;touch-action:none}
+#owpad button,#owquick button,#owall button{min-width:40px;min-height:38px;background:#253454;color:#fff;border:1px solid #8898c5;border-radius:7px;font:700 13px system-ui,sans-serif;touch-action:manipulation}
+#owpad [data-dir="ArrowUp"]{grid-column:2}
+#owpad [data-dir="ArrowLeft"]{grid-column:1;grid-row:2}
+#owpad [data-dir="ArrowDown"]{grid-column:2;grid-row:2}
+#owpad [data-dir="ArrowRight"]{grid-column:3;grid-row:2}
+#owquick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:1}
+#owquick button{min-height:40px;padding:3px;font-size:11px}
+#owall{max-height:22vh;overflow:auto}
+#owall summary{padding:7px;background:#202b48;border-radius:6px;touch-action:manipulation}
+#owall>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:4px;padding-top:4px}
+#owall button{text-align:left;padding:4px;font-size:11px}
+@media(max-width:600px){#openworld{padding:5px;gap:4px}#owview{min-height:150px}#owkeys{display:none}#owlog{height:38px}}
+@media(min-width:700px){#owview{max-height:calc(100vh - 245px)}#owkeys{max-height:90px}}
+</style>
+<div id="openworld">
+ <div id="owtop"><b>КРУТОСТЬ: БЕСКОНЕЧНЫЙ БРЕД 🌍</b><button id="owexit">Вернуться в старую игру</button></div>
+ <canvas id="owview" width="960" height="600"></canvas>
+ <div id="owhud"></div>
+ <div id="owhint">Телефон: джойстик и кнопки ниже. ПК: стрелки и буквы A–Z. Подойди к порталу и нажми E.</div>
+ <div id="owtouch" aria-label="Сенсорное управление">
+  <div id="owpad" aria-label="Движение">
+   <button type="button" data-dir="ArrowUp" aria-label="Вверх">▲</button>
+   <button type="button" data-dir="ArrowLeft" aria-label="Влево">◀</button>
+   <button type="button" data-dir="ArrowDown" aria-label="Вниз">▼</button>
+   <button type="button" data-dir="ArrowRight" aria-label="Вправо">▶</button>
+  </div>
+  <div id="owquick" aria-label="Быстрые действия"></div>
+ </div>
+ <details id="owall"><summary>Все действия</summary><div></div></details>
+ <div id="owkeys"></div><div id="owlog" aria-live="polite"></div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('openworld'),c=document.getElementById('owview'),ctx=c.getContext('2d');
+const hud=document.getElementById('owhud'),logEl=document.getElementById('owlog'),keysEl=document.getElementById('owkeys');
+const saveKey='krutost_open_world_v1';
+const names=['Пельменная пустошь','Болото забытых тапок','Империя гуся','Ковровая тайга','Пустыня просрочки','Лес говорящих унитазов','Горы из доширака','Космопорт на даче','Подземелье налоговой','Архипелаг носков'];
+const bosses=['ГУСЬ-КАТАСТРОФА','ПАПА РИМСКИЙ ПЕЛЬМЕНЬ','КОРОЛЬ ПЫЛЕСОСОВ','ДЕД ИЗ ПОДЪЕЗДА','НАЛОГОВЫЙ ДРАКОН','МЕГА-УТЮГ 9000','КОСМИЧЕСКИЙ ХОМЯК','АДМИН ВСЕЛЕННОЙ'];
+const acts={
+A:['Атака ладонью','⚔️',()=>damage(18,'Ладонь правосудия')],
+B:['Бросить банан','🍌',()=>{damage(12,'Банановая баллистика');fx='🍌'}],
+C:['Крик «ЧЕГО?!»','📢',()=>{stun=Date.now()+3000;msg('Враги ошеломлены твоей громкостью на 3 секунды.')}],
+D:['Дэш в сторону','💨',()=>{player.x+=dir.x*2;player.y+=dir.y*2;msg('Рывок! Пыль, паника, два шага.')}],
+E:['Взаимодействие','🤝',interact],
+F:['Фейерверк','🎆',()=>{damage(35,'Фейерверк');fx='🎆'}],
+G:['Гусиный призыв','🪿',()=>{damage(24,'Гусь-помощник');msg('На помощь прилетел гусь с юридическими претензиями.')}],
+H:['Хил: доширак','🍜',()=>heal(35,'Доширак')],
+I:['Инвентарь-переворот','🎒',()=>{coins+=5;msg('Из кармана выпали 5 коврокоинов и старая квитанция.')}],
+J:['Джамп','🦘',()=>{player.jump=12;msg('Ты подпрыгнул. Гравитация подала жалобу.')}],
+K:['Ковровый щит','🛡️',()=>{shield=5;msg('Ковёр обнял тебя защитным ворсом.')}],
+L:['Лазер из глаз','🔴',()=>damage(28,'Лазерный взгляд')],
+M:['Магнит монет','🧲',()=>{coins+=12;msg('Магнит притянул 12 коврокоинов. Не спрашивай откуда.')}],
+N:['Невидимость','👻',()=>{invis=5;msg('Ты стал невидимым. Кроме твоих долгов.')}],
+O:['Орбитальный пельмень','🥟',()=>damage(32,'Орбитальный пельмень')],
+P:['Поставить палатку','⛺',()=>{heal(18,'Палатка');msg('Палатка установлена прямо посреди дороги.')}],
+Q:['Квантовый скачок','🌀',()=>{player.x+=Math.random()*180-90;player.y+=Math.random()*180-90;msg('Квантовый скачок. Координаты теперь сомнительные.')}],
+R:['Ремонт брони','🔧',()=>{shield=8;heal(12,'Ремонт')}],
+S:['Суперудар','💥',()=>damage(48,'СУПЕРУДАР')],
+T:['Телепорт к порталу','🌀',()=>{const p=nearestPortal();player.x=p.x;player.y=p.y;msg('Телепорт к ближайшему порталу.')}],
+U:['Ультра-крутость','✨',()=>{cool+=8;msg('Крутость +8. Ветер развевает плащ, даже в помещении.')}],
+V:['Вызвать vending-автомат','🥤',()=>{if(coins>=3){coins-=3;heal(30,'Газировка')}else msg('Автомат требует 3 коврокоина. Он принципиален.')}],
+W:['Вихрь','🌪️',()=>{damage(22,'Вихрь');fx='🌪️'}],
+X:['Х-фактор','❌',()=>{damage(60,'Необъяснимый Х-фактор');hp=Math.max(1,hp-8);msg('Сработало. Но цена была странной.')}],
+Y:['Йогическая поза','🧘',()=>{heal(10,'Йога');cool+=2;msg('Ты обрёл баланс. Ненадолго.')}],
+Z:['Землетрясение','🌋',()=>{damage(55,'Землетрясение');fx='🌋'}]
+};
+let player={x:0,y:0,jump:0},hp=100,maxhp=100,level=1,xp=0,coins=0,cool=0,shield=0,invis=0,stun=0,dir={x:0,y:1},zone=0,inside=false,dungeon=0,boss=null,fx='',logs=[],last=0,keys={},worldSeed=20261227;
+try{const sv=JSON.parse(localStorage.getItem(saveKey)||'null');if(sv){Object.assign({},{ });player=sv.player||player;hp=sv.hp??hp;maxhp=sv.maxhp??maxhp;level=sv.level??level;xp=sv.xp??xp;coins=sv.coins??coins;cool=sv.cool??cool;inside=!!sv.inside;dungeon=sv.dungeon??dungeon;}}catch(e){}
+let sectorX=Math.floor(player.x/700),sectorY=Math.floor(player.y/700),saveTick=0,active=true,frameId=0;
+function saveWorld(){try{localStorage.setItem(saveKey,JSON.stringify({player,hp,maxhp,level,xp,coins,cool,inside,dungeon}))}catch(e){}}
+
+let enemies=[],portals=[],decor=[];
+function msg(t){logs.push(t);logs=logs.slice(-5);logEl.innerHTML=logs.map(x=>'<div>'+x+'</div>').join('');logEl.scrollTop=9999}
+function rand(x,y,n=0){let v=Math.sin(x*127.1+y*311.7+n*74.7+worldSeed)*43758.5453;return v-Math.floor(v)}
+function tile(x,y){if(inside)return 'dungeon';let v=rand(Math.floor(x/4),Math.floor(y/4),zone);return v<.18?'water':v<.34?'sand':v<.55?'forest':'grass'}
+function zoneName(){return inside?'ДАНЖ '+dungeon:names[((Math.floor(player.x/900)+Math.floor(player.y/900)*3)%names.length+names.length)%names.length]}
+function makeWorld(){enemies=[];portals=[];decor=[];for(let i=0;i<24;i++){let x=player.x+(rand(i,zone,2)-.5)*1000,y=player.y+(rand(i,zone,3)-.5)*700;enemies.push({x,y,hp:30+level*5,max:30+level*5,name:['Крыса в шлеме','Гусь-налоговик','Пельмень-убийца','Тапок с глазами','Бухгалтер-скелет'][i%5],boss:false,cd:0})}for(let i=0;i<4;i++)portals.push({x:player.x+(rand(i,zone,5)-.5)*850,y:player.y+(rand(i,zone,6)-.5)*550,kind:i===0?'dungeon':'portal'});for(let i=0;i<60;i++)decor.push({x:player.x+(rand(i,zone,8)-.5)*1100,y:player.y+(rand(i,zone,9)-.5)*750,icon:['🌳','🪨','🌵','🪿','🥟','🛒'][i%6]})}
+function nearestEnemy(){return enemies.filter(e=>e.hp>0).sort((a,b)=>dist(a)-dist(b))[0]}
+function dist(e){return Math.hypot(e.x-player.x,e.y-player.y)}
+function damage(n,label){let e=nearestEnemy();if(!e||dist(e)>150){msg(label+': рядом нет врага. Удар ушёл в воздух.');return}e.hp-=n+cool;msg(label+'! '+e.name+' получает '+(n+cool)+' урона.');if(e.hp<=0){xp+=20;coins+=3;msg('Победа! +20 опыта, +3 коврокоина.');if(xp>=level*50){xp=0;level++;maxhp+=10;hp=maxhp;msg('УРОВЕНЬ '+level+'! Максимум здоровья увеличен.')}if(e.boss){boss=null;coins+=50;cool+=10;msg('БОСС ПОВЕРЖЕН! +50 монет и +10 крутости.')} }}
+function heal(n,s){hp=Math.min(maxhp,hp+n);msg(s+': здоровье +'+n+'.')}
+function nearestPortal(){return portals.slice().sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0]||{x:0,y:0}}
+function interact(){let e=nearestEnemy();if(e&&dist(e)<65){damage(10,'Пинок при знакомстве');return}let p=nearestPortal();if(Math.hypot(p.x-player.x,p.y-player.y)<90){if(!inside){inside=true;dungeon++;player.x=0;player.y=0;makeWorld();let b={x:130,y:0,hp:350+level*80,max:350+level*80,name:bosses[(dungeon-1)%bosses.length],boss:true};enemies.push(b);boss=b;msg('ВХОД В ДАНЖ! В конце тебя ждёт '+b.name+'.')}else{inside=false;player.x+=250;player.y+=100;makeWorld();msg('Ты выбрался наружу. Мир всё ещё не в себе.')}return}msg('Ничего рядом. Даже смысл жизни не найден.')}
+function keyAction(k){let a=acts[k];if(!a)return;try{a[2]();}catch(e){msg('Действие споткнулось о собственные шнурки.')}renderHud()}
+function move(dx,dy){dir={x:dx,y:dy};let speed=inside?3.3:4.2;let nx=player.x+dx*speed,ny=player.y+dy*speed;if(tile(nx,ny)!=='water'){player.x=nx;player.y=ny}if(Math.random()<.025){let e=nearestEnemy();if(e&&dist(e)>280){enemies.push({x:player.x+(Math.random()-.5)*380,y:player.y+(Math.random()-.5)*300,hp:25+level*4,max:25+level*4,name:'Случайный гражданин с битой',boss:false})}}}
+function update(t){if(!active)return;last=t;if(keys.ArrowUp)move(0,-1);if(keys.ArrowDown)move(0,1);if(keys.ArrowLeft)move(-1,0);if(keys.ArrowRight)move(1,0);if(player.jump>0)player.jump--;if(invis>0)invis--;if(shield>0)shield--;for(let e of enemies){if(e.hp<=0||t<stun)continue;let d=dist(e);if(d<260){e.x+=(player.x-e.x)/Math.max(25,d)*.55;e.y+=(player.y-e.y)/Math.max(25,d)*.55}if(d<30&&t-(e.cd||0)>1200&&!invis){e.cd=t;if(shield)shield--;else hp=Math.max(0,hp-4);msg(e.name+' задел тебя. '+(shield?'Щит поглотил удар.':'−4 HP'))}}let sx=Math.floor(player.x/700),sy=Math.floor(player.y/700);if(sx!==sectorX||sy!==sectorY){sectorX=sx;sectorY=sy;makeWorld();msg('Открыта новая область. Картографу выдали бутерброд.')}if(t-saveTick>1500){saveTick=t;saveWorld()}if(hp<=0){hp=maxhp;player.x=0;player.y=0;coins=Math.max(0,coins-10);makeWorld();msg('Ты возродился у стартовой точки. Минус 10 монет за доставку тела.')}draw();renderHud();frameId=requestAnimationFrame(update)}
+function draw(){let w=c.width,h=c.height,scale=1.5,ox=player.x,oy=player.y;ctx.clearRect(0,0,w,h);let size=48;for(let sy=0;sy<h;sy+=size)for(let sx=0;sx<w;sx+=size){let wx=ox+(sx-w/2)/scale,wy=oy+(sy-h/2)/scale,t=tile(wx,wy);ctx.fillStyle=t==='water'?'#245b82':t==='sand'?'#b69b59':t==='forest'?'#24553b':inside?'#39304f':'#39734a';ctx.fillRect(sx,sy,size,size);ctx.strokeStyle='#ffffff0a';ctx.strokeRect(sx,sy,size,size)}
+for(let d of decor){let x=w/2+(d.x-ox)*scale,y=h/2+(d.y-oy)*scale;if(x>-30&&x<w+30&&y>-30&&y<h+30){ctx.font='24px sans-serif';ctx.fillText(d.icon,x,y)}}
+for(let p of portals){let x=w/2+(p.x-ox)*scale,y=h/2+(p.y-oy)*scale;ctx.font='30px sans-serif';ctx.fillText(inside?'🚪':'🌀',x,y)}
+for(let e of enemies){if(e.hp<=0)continue;let x=w/2+(e.x-ox)*scale,y=h/2+(e.y-oy)*scale;if(x<-50||x>w+50||y<-50||y>h+50)continue;ctx.font=e.boss?'42px sans-serif':'25px sans-serif';ctx.fillText(e.boss?'👹':['🐀','🪿','🥟','🩴','💀'][Math.floor(Math.abs(e.x+e.y))%5],x,y);ctx.fillStyle='#120d16';ctx.fillRect(x-18,y+4,36,5);ctx.fillStyle='#ff596a';ctx.fillRect(x-18,y+4,36*Math.max(0,e.hp/e.max),5)}
+ctx.font='32px sans-serif';ctx.fillText(invis?'👻':shield?'🛡️': '🥷',w/2-15,h/2+player.jump-5);if(fx){ctx.font='44px sans-serif';ctx.fillText(fx,w/2+30,h/2-30);fx=''}ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.fillText(zoneName()+' · '+Math.floor(player.x)+', '+Math.floor(player.y),12,22)}
+function renderHud(){hud.innerHTML='❤️ '+hp+'/'+maxhp+'　⭐ Ур. '+level+' ('+xp+'/'+level*50+')　✨ Крутость '+cool+'　🪙 '+coins+'　📍 '+zoneName()+'　'+(inside?'⚠️ ДАНЖ':'🌍 ОТКРЫТЫЙ МИР')}
+const quickKeys=['A','B','E','H','S','T','U','X'];
+Object.entries(acts).forEach(([k,a])=>{
+ let s=document.createElement('span');s.innerHTML='<b>'+k+'</b> '+a[0];keysEl.append(s);
+ const button=document.createElement('button');button.type='button';button.textContent=k+' · '+a[0];
+ button.addEventListener('click',()=>keyAction(k));
+ document.querySelector('#owall>div').append(button);
+ if(quickKeys.includes(k)){
+  const quick=document.createElement('button');quick.type='button';quick.textContent=k+' · '+a[0];
+  quick.addEventListener('click',()=>keyAction(k));document.getElementById('owquick').append(quick);
+ }
+});
+const pad=document.getElementById('owpad');
+pad.querySelectorAll('[data-dir]').forEach(button=>{
+ const direction=button.dataset.dir;
+ button.addEventListener('pointerdown',event=>{event.preventDefault();keys[direction]=true;button.setPointerCapture(event.pointerId)});
+ const release=()=>{keys[direction]=false};
+ button.addEventListener('pointerup',release);
+ button.addEventListener('pointercancel',release);
+ button.addEventListener('lostpointercapture',release);
+});
+document.getElementById('owexit').onclick=()=>{active=false;cancelAnimationFrame(frameId);keys={};saveWorld();root.remove();document.body.style.overflow='';};
+window.addEventListener('keydown',e=>{if(!document.getElementById('openworld'))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){keys[e.key]=true;e.preventDefault();return}let k=e.key.toUpperCase();if(acts[k]){e.preventDefault();keyAction(k)}},{capture:true});
+window.addEventListener('keyup',e=>{keys[e.key]=false},{capture:true});
+makeWorld();msg('Добро пожаловать. Мир бесконечен, логика конечна. Стрелки для движения, любая буква для действия.');document.body.style.overflow='hidden';frameId=requestAnimationFrame(update);
+})();
+</script>
+
 </body></html>
