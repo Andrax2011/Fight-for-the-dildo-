@@ -17,8 +17,7 @@ public class MainActivity extends Activity {
     webView.getSettings().setDomStorageEnabled(true);
     webView.getSettings().setAllowFileAccess(true);
     webView.getSettings().setAllowContentAccess(false);
-    webView.getSettings().setAllowFileAccessFromFileURLs(false);
-    webView.getSettings().setAllowUniversalAccessFromFileURLs(false);
+    webView.getSettings().setBlockNetworkLoads(true);
     webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
     webView.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
