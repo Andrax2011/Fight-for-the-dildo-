@@ -337,4 +337,86 @@ const reset3=reset;reset=function(){const dealt=G.dealt||0;reset3();G.dealt=deal
 const ad0=ad;ad=function(){ad0();const a=$('ad');if(a.style.display==='grid'&&!a.querySelector('img')&&Math.random()<.7){const i=R(3);a.firstChild.textContent=['БУРМАЛДА ДНЯ. Состав: неизвестен','Лазерная эпиляция соперников. Без гарантий','АМ-АМ доставка: привезём ничего за 5 минут'][[0,1,2].indexOf(i)];pic(a,i)}};
 draw();
 </script>
+
+<style id="action-fx-style">
+#field{overflow:hidden;isolation:isolate}
+.action-actor{position:absolute;z-index:8;bottom:7px;font-size:clamp(30px,9vw,48px);line-height:1;pointer-events:none;filter:drop-shadow(2px 4px 2px #000b);transform-origin:50% 90%;will-change:transform,filter}
+#hero-action{left:17%}#foe-action{right:17%}
+.action-burst{position:absolute;z-index:9;left:50%;top:34%;transform:translate(-50%,-50%);font-size:clamp(25px,8vw,42px);font-weight:900;text-shadow:0 3px 5px #000;pointer-events:none;white-space:nowrap;animation:burst-pop .72s ease-out forwards}
+.action-caption{position:absolute;z-index:10;left:50%;top:5px;transform:translateX(-50%);max-width:94%;padding:3px 7px;border:1px solid #fff8;border-radius:5px;background:#080818d9;color:#fff;font:700 11px/1.2 system-ui,sans-serif;text-align:center;pointer-events:none;animation:caption-out 1.25s ease-out forwards}
+@keyframes hero-strike{0%{transform:translate(0,0) rotate(0) scale(1)}25%{transform:translate(65px,-13px) rotate(28deg) scale(1.18)}55%{transform:translate(88px,0) rotate(-18deg) scale(1.1)}100%{transform:translate(0,0) rotate(0) scale(1)}}
+@keyframes foe-hit{0%,100%{transform:translateX(0) rotate(0) scale(1)}20%{transform:translateX(13px) rotate(15deg) scale(.9)}45%{transform:translateX(-12px) rotate(-13deg) scale(1.12)}70%{transform:translateX(6px) rotate(8deg)}}
+@keyframes hero-buff{0%,100%{transform:translateY(0) scale(1);filter:drop-shadow(2px 4px 2px #000b)}35%{transform:translateY(-18px) scale(1.22);filter:drop-shadow(0 0 12px #ffe45c)}}
+@keyframes hero-heal{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-12px) scale(1.12);filter:drop-shadow(0 0 12px #55ff9b)}}
+@keyframes foe-buff{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-13px) scale(1.18);filter:drop-shadow(0 0 12px #ff5b5b)}}
+@keyframes actor-dodge{0%,100%{transform:translateX(0) rotate(0)}30%{transform:translateX(-25px) rotate(-20deg)}65%{transform:translateX(18px) rotate(14deg)}}
+@keyframes burst-pop{0%{opacity:0;scale:.2}25%{opacity:1;scale:1.35}100%{opacity:0;scale:.8;translate:0 -35px}}
+@keyframes caption-out{0%,65%{opacity:1}100%{opacity:0}}
+.action-actor.hero-strike{animation:hero-strike .62s ease-in-out}
+.action-actor.foe-hit{animation:foe-hit .58s ease-in-out}
+.action-actor.hero-buff{animation:hero-buff .8s ease-in-out}
+.action-actor.hero-heal{animation:hero-heal .8s ease-in-out}
+.action-actor.foe-buff{animation:foe-buff .8s ease-in-out}
+.action-actor.dodge{animation:actor-dodge .65s ease-in-out}
+@media(prefers-reduced-motion:reduce){.action-actor,.action-burst,.action-caption{animation-duration:.01ms!important}}
+</style>
+<script>
+(()=>{
+ const field=document.getElementById('field'); if(!field)return;
+ const hero=document.createElement('div'),foe=document.createElement('div');
+ hero.id='hero-action';hero.className='action-actor';hero.textContent='🥷';
+ foe.id='foe-action';foe.className='action-actor';foe.textContent='👾';
+ field.append(hero,foe);
+ let serial=0;
+ const labels={
+  atk:['⚔️','hero-strike','foe-hit','УДАР!'],ult:['💥','hero-strike','foe-hit','СУПЕРФИНТ!'],pose:['😎','hero-buff',null,'АУРА +'],pot:['🧪','hero-heal',null,'ЛЕЧЕНИЕ'],pause:['⏸️','dodge',null,'ПАУЗА'],new:['🔄','dodge','dodge','НОВЫЙ БОЙ']
+ };
+ const norm=t=>(t||'').toLowerCase();
+ function classify(label,delta){
+  const t=norm(label);
+  if(/удар|атак|финт|фаер|тир|лезг|шлеп|пнуть|тапок|лещ|выстрел|меч|снаряд|куса|укус/.test(t))return ['💥','hero-strike','foe-hit','ПОПАДАНИЕ!'];
+  if(/зель|леч|борщ|компот|хил|покорм|тазик|пластыр|суп|обнять|почини/.test(t))return ['💚','hero-heal',null,'ВОССТАНОВЛЕНИЕ'];
+  if(/крутост|аур|похвал|очки|выпендр|гороскоп|реликв|приз|бесплат|пельмень эволюц/.test(t))return ['✨','hero-buff',null,'УСИЛЕНИЕ'];
+  if(/пауза|замри|ждать|продолжить/.test(t))return ['⏸️','dodge',null,'ПАУЗА'];
+  if(/сохран|загруз|сброс|заново|обнул|форматир|перепрош/.test(t))return ['📁','dodge','dodge','СИСТЕМНОЕ ДЕЙСТВИЕ'];
+  if(/ковёр|мойк|помы|щёт|губк/.test(t))return ['🧽','hero-buff',null,'УХОД ЗА КОВРОМ'];
+  if(/казино|гача|лотере|купи|продай|магазин|монет|кошел/.test(t))return ['🎰','hero-buff',null,'СДЕЛКА!'];
+  if(/гусь|утк|птиц/.test(t))return ['🪿','dodge','foe-hit','ГУСЬ В ДЕЛЕ!'];
+  if(/пельмен|еда|шаурм|хлеб|морков|ферм/.test(t))return ['🥟','hero-heal','foe-hit','ПЕРЕКУС'];
+  if(/поглад|лизнуть|встрях|разбуд|потрог|тык|кнопк/.test(t))return ['👆','hero-buff','foe-hit','ДЕЙСТВИЕ!'];
+  if(delta.foe<0)return ['💥','hero-strike','foe-hit','УРОН СОПЕРНИКУ'];
+  if(delta.hp>0)return ['💚','hero-heal',null,'ВОССТАНОВЛЕНИЕ'];
+  if(delta.hp<0)return ['💢','foe-buff','hero-hit','ТЕБЕ ДОСТАЛОСЬ'];
+  if(delta.cool>0||delta.atk>0||delta.coin>0||delta.mp>0)return ['✨','hero-buff',null,'УСИЛЕНИЕ'];
+  return ['❔','hero-buff','foe-buff','СОБЫТИЕ'];
+ }
+ function play(btn,before){
+  const after=(typeof G!=='undefined'?G:{});
+  const d={hp:(after.hp||0)-(before.hp||0),foe:(after.foe||0)-(before.foe||0),cool:(after.cool||0)-(before.cool||0),atk:(after.atk||0)-(before.atk||0),coin:(after.coin||0)-(before.coin||0),mp:(after.mp||0)-(before.mp||0)};
+  let data=labels[btn.dataset.a]||classify(btn.textContent,d);
+  const [icon,hAnim,fAnim,caption]=data;
+  [hero,foe].forEach(el=>{el.className='action-actor';void el.offsetWidth});
+  if(hAnim){hero.classList.add(hAnim==='hero-hit'?'foe-hit':hAnim)}
+  if(fAnim)foe.classList.add(fAnim==='hero-hit'?'foe-hit':fAnim);
+  const burst=document.createElement('div');burst.className='action-burst';burst.textContent=icon;field.append(burst);
+  const cap=document.createElement('div');cap.className='action-caption';cap.textContent=caption;field.append(cap);
+  const id=++serial;setTimeout(()=>{burst.remove();cap.remove();if(id===serial){hero.className='action-actor';foe.className='action-actor'}},1350);
+ }
+ document.addEventListener('click',e=>{
+  const btn=e.target.closest('button');if(!btn||!field.contains(btn)&&!document.body.contains(btn))return;
+  if(btn.disabled)return;
+  const before={hp:(typeof G!=='undefined'?G.hp:0),foe:(typeof G!=='undefined'?G.foe:0),cool:(typeof G!=='undefined'?G.cool:0),atk:(typeof G!=='undefined'?G.atk:0),coin:(typeof G!=='undefined'?G.coin:0),mp:(typeof G!=='undefined'?G.mp:0)};
+  const label=btn.textContent;
+  setTimeout(()=>play({dataset:{a:btn.dataset.a},textContent:label},before),40);
+ },true);
+ // Отдельная реакция на нажатия по арене и поп-иту: каждый такой клик тоже получает видимый отклик.
+ document.addEventListener('click',e=>{
+  if(e.target.closest('#d3,#popit,#vid')){
+   const before={hp:(typeof G!=='undefined'?G.hp:0),foe:(typeof G!=='undefined'?G.foe:0),cool:(typeof G!=='undefined'?G.cool:0),atk:(typeof G!=='undefined'?G.atk:0),coin:(typeof G!=='undefined'?G.coin:0),mp:(typeof G!=='undefined'?G.mp:0)};
+   setTimeout(()=>play({dataset:{},textContent:e.target.textContent||'Арена'},before),35);
+  }
+ },true);
+})();
+</script>
+
 </body></html>
